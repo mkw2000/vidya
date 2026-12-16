@@ -215,6 +215,7 @@ rm -rf "$APP_DIR" "$PKG_PATH" "$ZIP_PATH" "$YTDLP_ENTITLEMENTS" 2>/dev/null || {
 }
 mkdir -p "$MACOS_DIR" "$FRAMEWORKS_DIR" "$RESOURCES_DIR"
 
+cp -R "$ROOT_DIR/fonts" "$RESOURCES_DIR/"
 cp "$ROOT_DIR/ytdlp-gui" "$MACOS_DIR/ytdlp-gui"
 cp "$ROOT_DIR/yt-dlp" "$MACOS_DIR/yt-dlp"
 cp "$RAYLIB_DYLIB" "$FRAMEWORKS_DIR/$RAYLIB_DYLIB_NAME"

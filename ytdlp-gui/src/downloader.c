@@ -1,9 +1,14 @@
+#ifdef __linux__
+#define _GNU_SOURCE
+#endif
 #include "downloader.h"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <libgen.h>
+#ifdef __APPLE__
 #include <mach-o/dyld.h>
+#endif
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,8 +68,14 @@ static void append_log_bytes(Downloader *downloader, const char *bytes, size_t b
 }
 
 static bool executable_dir(char *buffer, size_t buffer_len) {
+#ifdef __linux__
+    ssize_t length = readlink("/proc/self/exe", buffer, buffer_len);
+    if (length <= 0 || (size_t)length >= buffer_len) return false;
+    buffer[length] = 0;
+#else
     uint32_t path_len = (uint32_t)buffer_len;
     if (_NSGetExecutablePath(buffer, &path_len) != 0) return false;
+#endif
 
     char *dir = dirname(buffer);
     if (!dir) return false;
@@ -94,7 +105,7 @@ static bool build_ffmpeg_dir(char *buffer, size_t buffer_len) {
     snprintf(ffprobe_path, sizeof(ffprobe_path), "%s/ffprobe", buffer);
     if (access(ffmpeg_path, X_OK) == 0 && access(ffprobe_path, X_OK) == 0) return true;
     // A development build can use Homebrew; packaged apps use their own tools.
-    const char *locations[] = {"/opt/homebrew/bin", "/usr/local/bin"};
+    const char *locations[] = {"/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"};
     for (size_t i = 0; i < sizeof(locations) / sizeof(locations[0]); i++) {
         snprintf(ffmpeg_path, sizeof(ffmpeg_path), "%s/ffmpeg", locations[i]);
         snprintf(ffprobe_path, sizeof(ffprobe_path), "%s/ffprobe", locations[i]);
@@ -504,9 +515,15 @@ static Failure classify_error(const char *log) {
 }
 
 static bool browser_available(int browser) {
+#ifdef __linux__
+    const char *paths[] = {"", "", "/.config/google-chrome", "/.mozilla/firefox",
+        "/.config/microsoft-edge", "/.config/BraveSoftware/Brave-Browser"};
+    if (browser == 1) return false;
+#else
     const char *paths[] = {"", "/Library/Cookies", "/Library/Application Support/Google/Chrome",
         "/Library/Application Support/Firefox/Profiles", "/Library/Application Support/Microsoft Edge",
         "/Library/Application Support/BraveSoftware/Brave-Browser"};
+#endif
     const char *home = getenv("HOME");
     if (!home || browser < 1 || browser > 5) return false;
     char path[2048];
@@ -522,7 +539,7 @@ static void *download_thread(void *userdata) {
     bool tried[6] = {true, false, false, false, false, false};
     bool fallback = false, ipv4 = false;
     Failure failure = OTHER;
-    set_status(d, "Downloading with the best available settings...");
+    set_status(d, "Downloading...");
     for (int attempt = 0; attempt < 8 && !atomic_load(&d->cancelled); attempt++) {
         pthread_mutex_lock(&d->log_mutex);
         size_t offset = d->log_len;

@@ -5,6 +5,7 @@ test_dir=$(mktemp -d /tmp/vidya-test.XXXXXX)
 trap 'rm -rf "$test_dir"' EXIT
 cc -std=c11 -Wall -Wextra -Isrc tests/downloader_test.c -lpthread -o "$test_dir/test"
 mkdir -p "$test_dir/Library/Application Support/Google/Chrome" "$test_dir/Library/Application Support/Firefox/Profiles"
+mkdir -p "$test_dir/.config/google-chrome" "$test_dir/.mozilla/firefox"
 cat > "$test_dir/yt-dlp" <<'MOCK'
 #!/bin/sh
 printf '%s\n' "$@" >> "$HOME/arguments"
